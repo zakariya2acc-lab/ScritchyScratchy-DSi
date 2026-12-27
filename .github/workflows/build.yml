@@ -1,5 +1,5 @@
 
-name: Build Scritchy Scratchy DSi
+name: Build ScritchyScratchy DSi (BlocksDS)
 
 on:
   workflow_dispatch:
@@ -9,20 +9,42 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container: skylyrac/blocksds:slim-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build Nintendo DS game
+      - name: Prepare BlocksDS Makefile
         run: |
-          docker run --rm \
-            -v "$PWD":/work \
-            -w /work \
-            devkitpro/devkitarm:latest \
-            make
+          BSD="${BLOCKSDS:-/opt/blocksds/core}"
+          BEXT="${BLOCKSDSEXT:-/opt/blocksds/external}"
 
-      - name: Upload NDS file
+          if [ ! -d "$BSD" ] && [ -d /opt/wonderful/thirdparty/blocksds/core ]; then
+            BSD="/opt/wonderful/thirdparty/blocksds/core"
+          fi
+
+          if [ ! -d "$BEXT" ] && [ -d /opt/wonderful/thirdparty/blocksds/external ]; then
+            BEXT="/opt/wonderful/thirdparty/blocksds/external"
+          fi
+
+          if [ -f "$BSD/sys/default_makefiles/rom_arm9/Makefile" ]; then
+            printf '%s\n' \
+              "export BLOCKSDS := $BSD" \
+              "export BLOCKSDSEXT := $BEXT" \
+              "NAME := ScritchyScratchy" \
+              "SOURCEDIRS := source" \
+              'include $(BLOCKSDS)/sys/default_makefiles/rom_arm9/Makefile' \
+              > Makefile
+          else
+            echo "ERROR: BlocksDS Makefile not found"
+            exit 1
+          fi
+
+      - name: Build game
+        run: make
+
+      - name: Upload NDS
         uses: actions/upload-artifact@v4
         with:
           name: ScritchyScratchy-DSi
