@@ -15,7 +15,6 @@
  */
 
 #include <nds.h>
-#include <nds/arm9/console.h>
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -30,7 +29,9 @@
 #define C15(r,g,b) ((u16)(RGB15((r),(g),(b)) | BIT(15)))
 
 static u16 __attribute__((aligned(4))) mainFB[SCREEN_W * SCREEN_H];
-static PrintConsole topConsole;
+static u16 __attribute__((aligned(4))) topFB[SCREEN_W * SCREEN_H];
+static u16 *activeFB = mainFB;
+static u16 *topVRAMPtr = 0;
 
 typedef struct {
     int symbol;
@@ -89,7 +90,7 @@ static int randomRange(int maxExclusive) {
 
 static void putPixel(int x, int y, u16 color) {
     if ((unsigned)x >= SCREEN_W || (unsigned)y >= SCREEN_H) return;
-    mainFB[y * SCREEN_W + x] = color;
+    activeFB[y * SCREEN_W + x] = color;
 }
 
 static void fillRect(int x, int y, int w, int h, u16 color) {
@@ -342,6 +343,7 @@ static void drawCell(int index, int x, int y) {
 
 static void drawBottomScreen(void) {
     int i, x, y;
+    activeFB = mainFB;
     u16 bg = C15(2,4,10);
     u16 white = C15(31,31,31);
     u16 cyan = C15(8,25,31);
@@ -394,52 +396,73 @@ static void drawBottomScreen(void) {
 }
 
 static void drawTopScreen(void) {
-    consoleSelect(&topConsole);
-    consoleClear();
-    iprintf("       SCRITCHY SCRATCHY\n");
-    iprintf("  ----------------------------\n\n");
-    iprintf("  CASH:        $%d\n", cash);
-    iprintf("  TOTAL WON:   $%d\n", totalWon);
-    iprintf("  TOTAL SPENT: $%d\n", totalSpent);
-    iprintf("  CARDS PLAYED: %d\n\n", ticketsPlayed);
-    iprintf("  ----------------------------\n");
+    int i;
+    u16 bg = C15(2,4,10);
+    u16 white = C15(31,31,31);
+    u16 cyan = C15(8,25,31);
+    u16 gold = C15(31,23,5);
+    u16 panel = C15(7,10,19);
+
+    activeFB = topFB;
+    for (i = 0; i < SCREEN_W*SCREEN_H; i++) topFB[i] = bg;
+
+    fillRect(0,0,256,34,panel);
+    fillRect(0,33,256,2,cyan);
+    drawText(35,10,"SCRITCHY SCRATCHY",white,2);
+
+    fillRect(10,45,236,42,panel);
+    drawText(20,54,"CASH",cyan,1);
+    drawText(100,54,"TOTAL WON",cyan,1);
+    drawText(184,54,"SPENT",cyan,1);
+    drawText(20,70,"$",white,1);
+    drawNumber(29,69,cash,gold,1);
+    drawText(100,70,"$",white,1);
+    drawNumber(157,69,totalWon,gold,1);
+    drawText(184,70,"$",white,1);
+    drawNumber(217,69,totalSpent,gold,1);
+
+    fillRect(10,96,236,35,panel);
+    drawText(20,104,"CARDS PLAYED",cyan,1);
+    drawNumber(115,103,ticketsPlayed,white,2);
+
+    fillRect(10,139,236,43,panel);
     if (ticketActive || ticketFinished) {
-        iprintf("  CURRENT CARD: %s\n", tickets[selectedTicket].name);
-        iprintf("  COST: $%d\n", tickets[selectedTicket].cost);
-        iprintf("  REVEALED: %d / 9\n", revealedCount);
-        if (lastResult == 1) iprintf("  RESULT: WIN +$%d\n", lastPrize);
-        else if (lastResult == 2) iprintf("  RESULT: NO WIN\n");
-        else iprintf("  RESULT: SCRATCHING...\n");
+        drawText(20,147,"CURRENT",cyan,1);
+        drawText(82,147,tickets[selectedTicket].name,white,1);
+        drawText(20,164,"REVEALED",cyan,1);
+        drawNumber(85,162,revealedCount,gold,1);
+        drawText(101,164,"/ 9",white,1);
+        if (lastResult == 1) {
+            drawText(145,164,"WIN",gold,1);
+            drawText(174,164,"$",white,1);
+            drawNumber(183,162,lastPrize,gold,1);
+        } else if (lastResult == 2) {
+            drawText(145,164,"NO WIN",white,1);
+        } else {
+            drawText(145,164,"PLAYING",cyan,1);
+        }
     } else {
-        iprintf("  SELECT A SCRATCH CARD\n");
-        iprintf("  STARTING CASH: $%d\n", START_CASH);
+        drawText(20,148,"CHOOSE A TICKET",cyan,1);
+        drawText(20,165,"START WITH $20",white,1);
     }
-    iprintf("\n  ----------------------------\n");
-    iprintf("  CONTROLS\n");
-    iprintf("  A / X : BUY OR NEXT CARD\n");
-    iprintf("  B     : CHANGE CARD TYPE\n");
-    iprintf("  SELECT: HELP\n");
-    iprintf("  START : RESET GAME\n");
-    iprintf("\n  RUB THE LOWER SCREEN!");
 }
 
 static void drawHelpScreen(void) {
-    consoleSelect(&topConsole);
-    consoleClear();
-    iprintf("       HOW TO PLAY\n");
-    iprintf("  ----------------------------\n\n");
-    iprintf("  1. Choose STARTER, LUCKY,\n");
-    iprintf("     or GOLD ticket.\n\n");
-    iprintf("  2. Rub all 9 covered squares\n");
-    iprintf("     with the stylus.\n\n");
-    iprintf("  3. Reveal 3 or more matching\n");
-    iprintf("     symbols to win.\n\n");
-    iprintf("  PRIZES:\n");
-    iprintf("  3 MATCH = BASE PRIZE\n");
-    iprintf("  4 MATCH = 2x PRIZE\n");
-    iprintf("  5+ MATCH = 5x PRIZE\n\n");
-    iprintf("  SELECT: RETURN TO GAME\n");
-    iprintf("  START: RESET GAME");
+    int i;
+    u16 bg = C15(2,4,10);
+    u16 white = C15(31,31,31);
+    u16 cyan = C15(8,25,31);
+    activeFB = topFB;
+    for (i = 0; i < SCREEN_W*SCREEN_H; i++) topFB[i] = bg;
+    fillRect(0,0,256,34,C15(7,10,19));
+    drawText(75,10,"HOW TO PLAY",white,2);
+    drawText(16,48,"1 BUY A SCRATCH CARD",cyan,1);
+    drawText(16,70,"2 RUB ALL 9 SQUARES",white,1);
+    drawText(16,92,"3 MATCH 3 OR MORE",cyan,1);
+    drawText(16,114,"3 MATCH = BASE PRIZE",white,1);
+    drawText(16,134,"4 MATCH = 2X PRIZE",white,1);
+    drawText(16,154,"5+ MATCH = 5X PRIZE",white,1);
+    drawText(16,176,"SELECT TO RETURN",cyan,1);
 }
 
 static void resetGame(void) {
@@ -460,17 +483,18 @@ int main(void) {
     touchPosition touch;
     int i;
 
-    /* Proven display configuration: lower framebuffer + upper sub engine. */
+    /* Proven dual-screen layout: main framebuffer below, bitmap BG above. */
     videoSetMode(MODE_FB0);
     vramSetBankA(VRAM_A_LCD);
 
-    /* Upper screen uses the sub 2D engine for the status console. */
-    videoSetModeSub(MODE_0_2D);
+    videoSetModeSub(MODE_5_2D);
     vramSetBankC(VRAM_C_SUB_BG);
-
-    consoleInit(&topConsole, 0, BgType_Text4bpp, BgSize_T_256x256,
-                31, 0, false, true);
-
+    {
+        int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
+        topVRAMPtr = bgGetGfxPtr(bg);
+        for (i = 0; i < 256*256; i++) topVRAMPtr[i] = C15(2,4,10);
+    }
+    bgUpdate();
     lcdMainOnBottom();
 
     rngState ^= (uint32_t)timerElapsed(0) ^ (uint32_t)REG_VCOUNT;
@@ -485,6 +509,7 @@ int main(void) {
     drawBottomScreen();
     drawTopScreen();
     copyFB(VRAM_A, mainFB);
+    copyFB(topVRAMPtr, topFB);
 
     while (1) {
         scanKeys();
@@ -554,6 +579,7 @@ int main(void) {
             else drawTopScreen();
             drawBottomScreen();
             copyFB(VRAM_A, mainFB);
+            copyFB(topVRAMPtr, topFB);
         }
 
         frameCounter++;
