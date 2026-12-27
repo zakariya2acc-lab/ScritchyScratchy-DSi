@@ -449,7 +449,7 @@ static void initializeGame(void) {
         0
     );
 
-    framebuffer = (u16*)bgGetGfxPtrSub(bitmapBG);
+    framebuffer = (u16*)bgGetGfxPtr(bitmapBG);
 
     memset(baseImage, 0, sizeof(baseImage));
     memset(scratched, 0, sizeof(scratched));
