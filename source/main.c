@@ -4,8 +4,8 @@
 #include <stdlib.h>
 
 // ==========================================
-// SCRITCHY SCRATCHY - NINTENDO DSi
-// Main Game Engine
+// SCRITCHY SCRATCHY DSi
+// Scratch Card System - Version 0.2
 // ==========================================
 
 typedef struct {
@@ -14,16 +14,47 @@ typedef struct {
     unsigned int ticketsBought;
 } GameData;
 
-static GameData game = {
-    100,
-    0,
-    0
-};
+static GameData game = {100, 0, 0};
 
 static PrintConsole topConsole;
 static PrintConsole bottomConsole;
 
-static bool stylusWasDown = false;
+#define GRID_SIZE 3
+#define SYMBOL_COUNT 4
+
+static const char *symbols[SYMBOL_COUNT] = {
+    "$5", "$10", "$20", "$50"
+};
+
+static const int rewards[SYMBOL_COUNT] = {
+    5, 10, 20, 50
+};
+
+static int ticket[GRID_SIZE][GRID_SIZE];
+static bool revealed[GRID_SIZE][GRID_SIZE];
+
+static bool ticketFinished = false;
+static int ticketPrize = 0;
+
+// ==========================================
+// GENERATE NEW TICKET
+// ==========================================
+
+void generateTicket(void) {
+
+    for (int y = 0; y < GRID_SIZE; y++) {
+        for (int x = 0; x < GRID_SIZE; x++) {
+
+            ticket[y][x] = rand() % SYMBOL_COUNT;
+            revealed[y][x] = false;
+        }
+    }
+
+    ticketFinished = false;
+    ticketPrize = 0;
+
+    game.ticketsBought++;
+}
 
 // ==========================================
 // TOP SCREEN
@@ -53,11 +84,11 @@ void drawTopScreen(void) {
     iprintf("Tickets: %u", game.ticketsBought);
 
     iprintf("\x1b[18;3H");
-    iprintf("Nintendo DSi Edition");
+    iprintf("DSi Edition - V0.2");
 }
 
 // ==========================================
-// BOTTOM SCREEN
+// DRAW BOTTOM SCREEN
 // ==========================================
 
 void drawBottomScreen(void) {
@@ -65,29 +96,94 @@ void drawBottomScreen(void) {
     consoleSelect(&bottomConsole);
     consoleClear();
 
-    iprintf("\x1b[1;5H");
+    iprintf("\x1b[2;7H");
     iprintf("SCRATCH TICKET");
 
     iprintf("\x1b[4;3H");
-    iprintf("+------------------------+");
+    iprintf("Reveal all 9 symbols!");
 
-    iprintf("\x1b[6;3H");
-    iprintf("|                        |");
+    for (int y = 0; y < GRID_SIZE; y++) {
 
-    iprintf("\x1b[8;3H");
-    iprintf("|       SCRATCH ME       |");
+        for (int x = 0; x < GRID_SIZE; x++) {
 
-    iprintf("\x1b[10;3H");
-    iprintf("|                        |");
+            int screenRow = 6 + y * 3;
+            int screenCol = 3 + x * 9;
 
-    iprintf("\x1b[12;3H");
-    iprintf("+------------------------+");
+            iprintf("\x1b[%d;%dH",
+                    screenRow, screenCol);
 
-    iprintf("\x1b[15;3H");
-    iprintf("Touch the ticket!");
+            if (revealed[y][x]) {
 
-    iprintf("\x1b[18;3H");
-    iprintf("Tap to scratch");
+                iprintf("[%-5s]",
+                        symbols[ticket[y][x]]);
+
+            } else {
+
+                iprintf("[#####]");
+            }
+        }
+    }
+
+    iprintf("\x1b[17;3H");
+
+    if (ticketFinished) {
+
+        if (ticketPrize > 0) {
+            iprintf("YOU WON $%d!", ticketPrize);
+        } else {
+            iprintf("NO WIN THIS TIME!");
+        }
+
+        iprintf("\x1b[20;4H");
+        iprintf("TAP FOR NEW TICKET");
+
+    } else {
+
+        iprintf("SCRATCH WITH STYLUS!");
+    }
+}
+
+// ==========================================
+// CHECK TICKET
+// ==========================================
+
+void checkTicket(void) {
+
+    bool allRevealed = true;
+
+    for (int y = 0; y < GRID_SIZE; y++) {
+        for (int x = 0; x < GRID_SIZE; x++) {
+
+            if (!revealed[y][x]) {
+                allRevealed = false;
+            }
+        }
+    }
+
+    if (!allRevealed || ticketFinished) {
+        return;
+    }
+
+    ticketFinished = true;
+    ticketPrize = 0;
+
+    // Check horizontal winning rows
+
+    for (int y = 0; y < GRID_SIZE; y++) {
+
+        int first = ticket[y][0];
+
+        if (ticket[y][1] == first &&
+            ticket[y][2] == first) {
+
+            ticketPrize += rewards[first];
+        }
+    }
+
+    game.money += ticketPrize;
+
+    drawTopScreen();
+    drawBottomScreen();
 }
 
 // ==========================================
@@ -98,31 +194,62 @@ void updateInput(void) {
 
     scanKeys();
 
-    touchPosition touch;
-
-    bool stylusDown = (keysHeld() & KEY_TOUCH) != 0;
-
-    if (stylusDown && !stylusWasDown) {
-
-        touchRead(&touch);
-
-        if (touch.px >= 20 &&
-            touch.px <= 236 &&
-            touch.py >= 45 &&
-            touch.py <= 145) {
-
-            game.totalScratches++;
-            game.money += 5;
-
-            drawTopScreen();
-        }
+    if (!(keysHeld() & KEY_TOUCH)) {
+        return;
     }
 
-    stylusWasDown = stylusDown;
+    touchPosition touch;
+    touchRead(&touch);
+
+    // New ticket button
+
+    if (ticketFinished) {
+
+        if (touch.px >= 32 &&
+            touch.px <= 224 &&
+            touch.py >= 152) {
+
+            generateTicket();
+            drawBottomScreen();
+            drawTopScreen();
+        }
+
+        return;
+    }
+
+    // Scratch area
+
+    if (touch.px < 24 ||
+        touch.px >= 231 ||
+        touch.py < 40 ||
+        touch.py >= 136) {
+
+        return;
+    }
+
+    int x = (touch.px - 24) / 69;
+    int y = (touch.py - 40) / 32;
+
+    if (x >= 0 && x < GRID_SIZE &&
+        y >= 0 && y < GRID_SIZE) {
+
+        if (!revealed[y][x]) {
+
+            revealed[y][x] = true;
+
+            game.totalScratches++;
+
+            checkTicket();
+
+            if (!ticketFinished) {
+                drawBottomScreen();
+            }
+        }
+    }
 }
 
 // ==========================================
-// INITIALIZATION
+// INITIALIZE GAME
 // ==========================================
 
 void initializeGame(void) {
@@ -154,6 +281,10 @@ void initializeGame(void) {
         true,
         true
     );
+
+    srand(12345);
+
+    generateTicket();
 
     drawTopScreen();
     drawBottomScreen();
