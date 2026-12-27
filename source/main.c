@@ -1,49 +1,57 @@
 
 #include <nds.h>
-#include <stdio.h>
-#include <string.h>
 
 #define SCREEN_W 256
 #define SCREEN_H 192
+#define VRAM_W 256
+#define VRAM_H 256
 
-static u16 mainFB[SCREEN_W * SCREEN_H];
-static u16 topFB[SCREEN_W * SCREEN_H];
-
-static u16* currentFB;
-
-static void putPixel(int x, int y, u16 color)
+static void drawTestScreen(u16 *vram, u16 color)
 {
-    if (x < 0 || x >= SCREEN_W ||
-        y < 0 || y >= SCREEN_H)
-        return;
+    for (int y = 0; y < VRAM_H; y++)
+    {
+        for (int x = 0; x < VRAM_W; x++)
+        {
+            u16 pixel = color;
 
-    currentFB[y * SCREEN_W + x] = color;
+            // إطار أبيض
+            if (x < 5 || x >= 251 ||
+                y < 5 || y >= 251)
+            {
+                pixel = RGB15(31, 31, 31);
+            }
+
+            // مربع أحمر
+            if (x >= 30 && x < 110 &&
+                y >= 50 && y < 130)
+            {
+                pixel = RGB15(31, 0, 0);
+            }
+
+            // مربع أخضر
+            if (x >= 140 && x < 220 &&
+                y >= 50 && y < 130)
+            {
+                pixel = RGB15(0, 31, 0);
+            }
+
+            vram[y * VRAM_W + x] = pixel | BIT(15);
+        }
+    }
 }
 
-static void fillScreen(u16 color)
+int main(void)
 {
-    for (int i = 0; i < SCREEN_W * SCREEN_H; i++)
-        currentFB[i] = color;
-}
+    // Main screen
+    videoSetMode(MODE_5_2D | DISPLAY_BG3_ACTIVE);
+    vramSetBankA(VRAM_A_MAIN_BG);
 
-static void copyFB(u16* dst, const u16* src)
-{
-    u32* d = (u32*)dst;
-    const u32* s = (const u32*)src;
-
-    for (int i = 0; i < (SCREEN_W * SCREEN_H) / 2; i++)
-        d[i] = s[i];
-}
-
-static void initializeDisplay(void)
-{
-    videoSetMode(MODE_FB0);
-    vramSetBankA(VRAM_A_LCD);
-
-    videoSetModeSub(MODE_5_2D);
+    // Sub screen
+    videoSetModeSub(MODE_5_2D | DISPLAY_BG3_ACTIVE);
     vramSetBankC(VRAM_C_SUB_BG);
 
-    int topBG = bgInitSub(
+    // Initialize bitmap backgrounds
+    int mainBG = bgInit(
         3,
         BgType_Bmp16,
         BgSize_B16_256x256,
@@ -51,29 +59,26 @@ static void initializeDisplay(void)
         0
     );
 
-    bgUpdate();
+    int subBG = bgInitSub(
+        3,
+        BgType_Bmp16,
+        BgSize_B16_256x256,
+        0,
+        0
+    );
 
-    u16* topVRAM = bgGetGfxPtr(topBG);
+    // Get VRAM pointers
+    u16 *mainVRAM = (u16 *)bgGetGfxPtr(mainBG);
+    u16 *subVRAM  = (u16 *)bgGetGfxPtr(subBG);
 
+    // Draw test graphics
+    drawTestScreen(mainVRAM, RGB15(0, 0, 20));
+    drawTestScreen(subVRAM, RGB15(0, 20, 0));
+
+    // Put main engine on bottom screen
     lcdMainOnBottom();
 
-    currentFB = mainFB;
-    fillScreen(RGB15(5, 5, 8));
-
-    currentFB = topFB;
-    fillScreen(RGB15(0, 20, 31));
-
-    currentFB = mainFB;
-
-    swiWaitForVBlank();
-
-    copyFB(VRAM_A, mainFB);
-    copyFB(topVRAM, topFB);
-}
-
-int main(void)
-{
-    initializeDisplay();
+    bgUpdate();
 
     while (1)
     {
