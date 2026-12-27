@@ -2,15 +2,11 @@
 #include <nds.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
-// ======================================
+// ==========================================
 // SCRITCHY SCRATCHY - NINTENDO DSi
 // Main Game Engine
-// ======================================
-
-#define SCREEN_WIDTH 256
-#define SCREEN_HEIGHT 192
+// ==========================================
 
 typedef struct {
     unsigned long long money;
@@ -24,28 +20,19 @@ static GameData game = {
     0
 };
 
+static PrintConsole topConsole;
+static PrintConsole bottomConsole;
+
 static bool stylusWasDown = false;
 
-// ======================================
-// COLORS
-// ======================================
-
-#define COLOR_BG       RGB15(3, 3, 5)
-#define COLOR_WHITE    RGB15(31, 31, 31)
-#define COLOR_GREEN    RGB15(0, 27, 8)
-#define COLOR_YELLOW   RGB15(31, 25, 0)
-#define COLOR_GRAY     RGB15(12, 12, 14)
-#define COLOR_RED      RGB15(31, 3, 3)
-
-// ======================================
+// ==========================================
 // TOP SCREEN
-// ======================================
+// ==========================================
 
 void drawTopScreen(void) {
 
+    consoleSelect(&topConsole);
     consoleClear();
-
-    iprintf("\x1b[2J");
 
     iprintf("\x1b[2;5H");
     iprintf("SCRITCHY SCRATCHY");
@@ -69,15 +56,14 @@ void drawTopScreen(void) {
     iprintf("Nintendo DSi Edition");
 }
 
-// ======================================
+// ==========================================
 // BOTTOM SCREEN
-// ======================================
+// ==========================================
 
 void drawBottomScreen(void) {
 
+    consoleSelect(&bottomConsole);
     consoleClear();
-
-    iprintf("\x1b[2J");
 
     iprintf("\x1b[1;5H");
     iprintf("SCRATCH TICKET");
@@ -104,16 +90,17 @@ void drawBottomScreen(void) {
     iprintf("Tap to scratch");
 }
 
-// ======================================
-// GAME INPUT
-// ======================================
+// ==========================================
+// INPUT SYSTEM
+// ==========================================
 
 void updateInput(void) {
 
     scanKeys();
 
     touchPosition touch;
-    bool stylusDown = keysHeld() & KEY_TOUCH;
+
+    bool stylusDown = (keysHeld() & KEY_TOUCH) != 0;
 
     if (stylusDown && !stylusWasDown) {
 
@@ -134,9 +121,9 @@ void updateInput(void) {
     stylusWasDown = stylusDown;
 }
 
-// ======================================
+// ==========================================
 // INITIALIZATION
-// ======================================
+// ==========================================
 
 void initializeGame(void) {
 
@@ -146,16 +133,35 @@ void initializeGame(void) {
     vramSetBankA(VRAM_A_MAIN_BG);
     vramSetBankC(VRAM_C_SUB_BG);
 
-    consoleDemoInit();
-    consoleDemoInitSub();
+    consoleInit(
+        &topConsole,
+        0,
+        BgType_Text4bpp,
+        BgSize_T_256x256,
+        31,
+        0,
+        false,
+        true
+    );
+
+    consoleInit(
+        &bottomConsole,
+        0,
+        BgType_Text4bpp,
+        BgSize_T_256x256,
+        31,
+        0,
+        true,
+        true
+    );
 
     drawTopScreen();
     drawBottomScreen();
 }
 
-// ======================================
+// ==========================================
 // MAIN
-// ======================================
+// ==========================================
 
 int main(void) {
 
