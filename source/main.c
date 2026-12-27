@@ -15,6 +15,7 @@
  */
 
 #include <nds.h>
+#include <nds/arm9/console.h>
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -48,10 +49,6 @@ static const TicketType tickets[TICKET_COUNT] = {
     {"STARTER", 5, 12, C15(7,24,31)},
     {"LUCKY", 10, 28, C15(25,18,3)},
     {"GOLD", 20, 65, C15(31,22,4)}
-};
-
-static const char *symbolNames[5] = {
-    "STAR", "COIN", "GEM", "CROWN", "BELL"
 };
 
 static ScratchCell cells[GRID_COUNT];
@@ -221,7 +218,6 @@ static void drawSymbol(int symbol, int cx, int cy) {
     u16 gold = C15(31,24,4);
     u16 blue = C15(7,22,31);
     u16 pink = C15(31,8,19);
-    int i;
     switch (symbol) {
         case 0: /* star */
             line(cx,cy-9,cx+3,cy-2,gold); line(cx+3,cy-2,cx+10,cy-2,gold);
