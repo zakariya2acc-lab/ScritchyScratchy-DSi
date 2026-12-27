@@ -433,7 +433,7 @@ static void initializeGame(void) {
         BgSize_T_256x256,
         31,
         0,
-        false,
+        true,
         true
     );
 
@@ -442,7 +442,7 @@ static void initializeGame(void) {
     );
 
     bitmapBG = bgInitSub(
-        3,
+        2,
         BgType_Bmp16,
         BgSize_B16_256x256,
         0,
