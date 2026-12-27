@@ -3,39 +3,36 @@
 
 int main(void)
 {
-    videoSetMode(MODE_5_2D);
-    videoSetModeSub(MODE_5_2D);
+    // Enable bitmap background layer 3 on both screens
+    videoSetMode(MODE_5_2D | DISPLAY_BG3_ACTIVE);
+    videoSetModeSub(MODE_5_2D | DISPLAY_BG3_ACTIVE);
 
-    vramSetBankA(VRAM_A_MAIN_BG);
-    vramSetBankC(VRAM_C_SUB_BG);
+    // Map video memory
+    vramSetBankA(VRAM_A_MAIN_BG_0x06000000);
+    vramSetBankC(VRAM_C_SUB_BG_0x06200000);
 
-    int bgMain = bgInit(
-        3,
-        BgType_Bmp16,
-        BgSize_B16_256x256,
-        0,
-        0
+    // Initialize BG3 on both screens
+    int mainBG = bgInit(
+        3, BgType_Bmp16, BgSize_B16_256x256, 0, 0
     );
 
-    int bgSub = bgInitSub(
-        3,
-        BgType_Bmp16,
-        BgSize_B16_256x256,
-        0,
-        0
+    int subBG = bgInitSub(
+        3, BgType_Bmp16, BgSize_B16_256x256, 0, 0
     );
 
-    u16* top = bgGetGfxPtr(bgMain);
-    u16* bottom = bgGetGfxPtr(bgSub);
+    // Get screen memory
+    u16* mainPixels = (u16*)bgGetGfxPtr(mainBG);
+    u16* subPixels  = (u16*)bgGetGfxPtr(subBG);
 
-    u16 red = RGB15(31, 0, 0) | BIT(15);
-    u16 blue = RGB15(0, 0, 31) | BIT(15);
-
+    // Paint the complete bitmap memory
     for (int i = 0; i < 256 * 256; i++)
     {
-        top[i] = red;
-        bottom[i] = blue;
+        mainPixels[i] = RGB15(31, 0, 0) | BIT(15);
+        subPixels[i]  = RGB15(0, 0, 31) | BIT(15);
     }
+
+    bgShow(mainBG);
+    bgShow(subBG);
 
     while (1)
     {
